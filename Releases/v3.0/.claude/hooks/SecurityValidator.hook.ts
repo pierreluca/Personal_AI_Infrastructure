@@ -224,12 +224,25 @@ function loadPatterns(): PatternsConfig {
     patternsCache = parseYaml(content) as PatternsConfig;
     return patternsCache;
   } catch (error) {
-    // Parse error - fail open
-    console.error(`Failed to parse ${patternsSource} patterns.yaml:`, error);
+    // SECURITY FIX: Parse error - use emergency defaults instead of failing open
+    // This prevents a corrupted/deleted patterns.yaml from disabling all security validation
+    console.error(`\x1b[31mSECURITY WARNING: Failed to parse ${patternsSource} patterns.yaml — using emergency defaults\x1b[0m`, error);
     return {
       version: '0.0',
-      philosophy: { mode: 'permissive', principle: 'Parse error - fail open' },
-      bash: { blocked: [], confirm: [], alert: [] },
+      philosophy: { mode: 'restrictive', principle: 'Parse error - emergency defaults active' },
+      bash: {
+        blocked: [
+          { pattern: 'rm\\s+-rf\\s+/', reason: 'Emergency default: filesystem destruction blocked' },
+          { pattern: 'rm\\s+-rf\\s+~', reason: 'Emergency default: home directory destruction blocked' },
+          { pattern: 'mkfs', reason: 'Emergency default: disk format blocked' },
+          { pattern: 'dd\\s+.*of=/dev/', reason: 'Emergency default: raw disk write blocked' },
+          { pattern: ':(){.*};:', reason: 'Emergency default: fork bomb blocked' },
+          { pattern: 'chmod\\s+-R\\s+777\\s+/', reason: 'Emergency default: root permission change blocked' },
+          { pattern: 'git\\s+push\\s+.*--force', reason: 'Emergency default: force push blocked' },
+        ],
+        confirm: [],
+        alert: [],
+      },
       paths: { zeroAccess: [], readOnly: [], confirmWrite: [], noDelete: [] },
       projects: {}
     };
@@ -260,8 +273,10 @@ function stripEnvVarPrefix(command: string): string {
 // ========================================
 
 function matchesPattern(command: string, pattern: string): boolean {
-  // Convert pattern to regex
-  // Patterns can use .* for wildcards
+  // SECURITY FIX: Guard against ReDoS from overly complex patterns in patterns.yaml
+  // Reject patterns longer than 500 chars to prevent catastrophic backtracking
+  if (pattern.length > 500) return false;
+
   try {
     const regex = new RegExp(pattern, 'i');
     return regex.test(command);

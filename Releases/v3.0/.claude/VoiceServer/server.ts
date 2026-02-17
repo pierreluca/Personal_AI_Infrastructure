@@ -24,10 +24,18 @@ import { existsSync, readFileSync } from "fs";
 const envPath = join(homedir(), '.env');
 if (existsSync(envPath)) {
   const envContent = await Bun.file(envPath).text();
-  envContent.split('\n').forEach(line => {
-    const [key, value] = line.split('=');
-    if (key && value && !key.startsWith('#')) {
-      process.env[key.trim()] = value.trim();
+  // SECURITY FIX: Allowlist-based .env parsing — only load known safe keys
+  // Prevents arbitrary env var injection (e.g. NODE_OPTIONS, LD_PRELOAD)
+  const ALLOWED_ENV_KEYS = new Set(['ELEVENLABS_API_KEY', 'ELEVENLABS_VOICE_ID', 'PORT', 'PAI_VOICE_ID']);
+  envContent.split('\n').forEach((line: string) => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) return;
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx === -1) return;
+    const key = trimmed.slice(0, eqIdx).trim();
+    const value = trimmed.slice(eqIdx + 1).trim().replace(/^["']|["']$/g, '');
+    if (ALLOWED_ENV_KEYS.has(key)) {
+      process.env[key] = value;
     }
   });
 }
@@ -371,7 +379,8 @@ async function generateSpeech(
 
 // Play audio using afplay (macOS)
 async function playAudio(audioBuffer: ArrayBuffer, volume: number = FALLBACK_VOLUME): Promise<void> {
-  const tempFile = `/tmp/voice-${Date.now()}.mp3`;
+  // SECURITY FIX: Add random suffix to prevent predictable temp file names (symlink attacks)
+  const tempFile = `/tmp/voice-${Date.now()}-${Math.random().toString(36).slice(2, 10)}.mp3`;
 
   await Bun.write(tempFile, audioBuffer);
 

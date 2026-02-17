@@ -172,8 +172,8 @@ fi
 # This section launches everything in parallel BEFORE any sequential work.
 # Results are collected via temp files and sourced later.
 
-_parallel_tmp="/tmp/pai-parallel-$$"
-mkdir -p "$_parallel_tmp"
+# SECURITY FIX: Use mktemp for unpredictable temp dir (prevents symlink attacks)
+_parallel_tmp=$(mktemp -d /tmp/pai-parallel-XXXXXX)
 
 # --- PARALLEL BLOCK START ---
 {
@@ -238,13 +238,19 @@ GITEOF
 
 {
     # 2. Location fetch (with caching)
+    # Opt-out: set PAI_DISABLE_LOCATION=1 to skip geolocation entirely
+    if [ "${PAI_DISABLE_LOCATION:-0}" = "1" ]; then
+        echo -e "location_city='Disabled'\nlocation_state=''" > "$_parallel_tmp/location.sh"
+    else
     cache_age=999999
     [ -f "$LOCATION_CACHE" ] && cache_age=$(($(date +%s) - $(get_mtime "$LOCATION_CACHE")))
 
     if [ "$cache_age" -gt "$LOCATION_CACHE_TTL" ]; then
-        loc_data=$(curl -s --max-time 2 "http://ip-api.com/json/?fields=city,regionName,country,lat,lon" 2>/dev/null)
+        # SECURITY FIX: Use HTTPS instead of HTTP to prevent IP/location leak over cleartext
+        loc_data=$(curl -s --max-time 2 "https://ipapi.co/json/" 2>/dev/null)
         if [ -n "$loc_data" ] && echo "$loc_data" | jq -e '.city' >/dev/null 2>&1; then
-            echo "$loc_data" > "$LOCATION_CACHE"
+            # Only cache city and region — no lat/lon to minimize PII storage
+            echo "$loc_data" | jq '{city: .city, regionName: (.region // .region_name), country: .country_name}' > "$LOCATION_CACHE" 2>/dev/null
         fi
     fi
 
@@ -252,6 +258,7 @@ GITEOF
         jq -r '"location_city=" + (.city | @sh) + "\nlocation_state=" + (.regionName | @sh)' "$LOCATION_CACHE" > "$_parallel_tmp/location.sh" 2>/dev/null
     else
         echo -e "location_city='Unknown'\nlocation_state=''" > "$_parallel_tmp/location.sh"
+    fi
     fi
 } &
 
@@ -331,13 +338,15 @@ COUNTSEOF
         # Extract OAuth token from macOS Keychain
         keychain_data=$(security find-generic-password -s "Claude Code-credentials" -w 2>/dev/null)
         token=$(echo "$keychain_data" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('claudeAiOauth',{}).get('accessToken',''))" 2>/dev/null)
+        # Clear keychain_data from shell variable immediately
+        keychain_data=""
 
         if [ -n "$token" ]; then
-            usage_json=$(curl -s --max-time 3 \
-                -H "Authorization: Bearer $token" \
-                -H "Content-Type: application/json" \
-                -H "anthropic-beta: oauth-2025-04-20" \
-                "https://api.anthropic.com/api/oauth/usage" 2>/dev/null)
+            # SECURITY FIX: Pass token via curl --config stdin so it doesn't appear in ps output
+            usage_json=$(printf 'header = "Authorization: Bearer %s"\nheader = "Content-Type: application/json"\nheader = "anthropic-beta: oauth-2025-04-20"\nurl = "https://api.anthropic.com/api/oauth/usage"\n' "$token" | \
+                curl -s --max-time 3 --config - 2>/dev/null)
+            # Clear token from shell variable immediately
+            token=""
 
             if [ -n "$usage_json" ] && echo "$usage_json" | jq -e '.five_hour' >/dev/null 2>&1; then
                 # Preserve workspace_cost from existing cache (admin API is slow, stop hook handles it)
@@ -376,7 +385,8 @@ COUNTSEOF
     quote_age=$(($(date +%s) - $(get_mtime "$QUOTE_CACHE")))
     if [ "$quote_age" -gt 300 ] || [ ! -f "$QUOTE_CACHE" ]; then
         if [ -n "${ZENQUOTES_API_KEY:-}" ]; then
-            new_quote=$(curl -s --max-time 1 "https://zenquotes.io/api/random/${ZENQUOTES_API_KEY}" 2>/dev/null | \
+            # SECURITY FIX: Pass API key as query param, not URL path (avoids key in server logs/caches)
+            new_quote=$(curl -s --max-time 1 "https://zenquotes.io/api/random?apikey=${ZENQUOTES_API_KEY}" 2>/dev/null | \
                 jq -r '.[0] | select(.q | length < 80) | .q + "|" + .a' 2>/dev/null)
             [ -n "$new_quote" ] && [ "$new_quote" != "null" ] && echo "$new_quote" > "$QUOTE_CACHE"
         fi

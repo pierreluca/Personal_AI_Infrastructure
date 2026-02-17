@@ -118,8 +118,18 @@ fi
 if command -v bun &>/dev/null; then
   success "Bun found: v$(bun --version 2>/dev/null || echo 'unknown')"
 else
-  info "Installing Bun runtime..."
-  curl -fsSL https://bun.sh/install | bash 2>/dev/null
+  info "Downloading Bun installer..."
+  BUN_INSTALLER=$(mktemp /tmp/bun-install-XXXXXX.sh)
+  curl -fsSL https://bun.sh/install -o "$BUN_INSTALLER"
+  if [ ! -s "$BUN_INSTALLER" ]; then
+    error "Failed to download Bun installer."
+    rm -f "$BUN_INSTALLER"
+    exit 1
+  fi
+  BUN_SHA=$(sha256sum "$BUN_INSTALLER" 2>/dev/null | cut -d' ' -f1 || shasum -a 256 "$BUN_INSTALLER" | cut -d' ' -f1)
+  info "Bun installer SHA256: ${BUN_SHA:0:16}... (verify at https://bun.sh/install)"
+  bash "$BUN_INSTALLER" 2>/dev/null
+  rm -f "$BUN_INSTALLER"
 
   # Add to PATH for this session
   export PATH="$HOME/.bun/bin:$PATH"
