@@ -1,6 +1,6 @@
 --- a/Releases/v3.0/.claude/hooks/SecurityValidator.hook.ts
 +++ b/Releases/v3.0/.claude/hooks/SecurityValidator.hook.ts
-@@ -226,8 +226,20 @@
+@@ -226,10 +226,23 @@
    } catch (error) {
 -    // Parse error - fail open
 -    console.error(`Failed to parse ${patternsSource} patterns.yaml:`, error);

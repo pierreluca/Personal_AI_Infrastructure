@@ -1,6 +1,6 @@
 --- a/Releases/v3.0/.claude/statusline-command.sh
 +++ b/Releases/v3.0/.claude/statusline-command.sh
-@@ -239,9 +239,17 @@
+@@ -239,12 +239,18 @@
  {
      # 2. Location fetch (with caching)
 +    # Opt-out: set PAI_DISABLE_LOCATION=1 to skip geolocation entirely
@@ -21,7 +21,7 @@
          fi
      fi
 
-@@ -251,6 +259,7 @@
+@@ -253,4 +261,5 @@
      else
          echo -e "location_city='Unknown'\nlocation_state=''" > "$_parallel_tmp/location.sh"
      fi

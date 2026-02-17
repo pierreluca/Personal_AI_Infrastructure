@@ -1,6 +1,6 @@
 --- a/Releases/v3.0/.claude/PAI-Install/install.sh
 +++ b/Releases/v3.0/.claude/PAI-Install/install.sh
-@@ -118,8 +118,17 @@
+@@ -118,8 +118,18 @@
  if command -v bun &>/dev/null; then
    success "Bun found: v$(bun --version 2>/dev/null || echo 'unknown')"
  else

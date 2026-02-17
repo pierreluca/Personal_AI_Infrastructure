@@ -1,6 +1,6 @@
 --- a/Releases/v3.0/.claude/VoiceServer/server.ts
 +++ b/Releases/v3.0/.claude/VoiceServer/server.ts
-@@ -23,12 +23,18 @@
+@@ -23,11 +23,19 @@
  // Load .env from user home directory
  const envPath = join(homedir(), '.env');
  if (existsSync(envPath)) {

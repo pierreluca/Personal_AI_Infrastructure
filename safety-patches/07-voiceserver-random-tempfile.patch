@@ -1,7 +1,9 @@
 --- a/Releases/v3.0/.claude/VoiceServer/server.ts
 +++ b/Releases/v3.0/.claude/VoiceServer/server.ts
-@@ -373,2 +373,3 @@
+@@ -381,4 +381,5 @@
  async function playAudio(audioBuffer: ArrayBuffer, volume: number = FALLBACK_VOLUME): Promise<void> {
 -  const tempFile = `/tmp/voice-${Date.now()}.mp3`;
 +  // SECURITY FIX: Add random suffix to prevent predictable temp file names (symlink attacks)
 +  const tempFile = `/tmp/voice-${Date.now()}-${Math.random().toString(36).slice(2, 10)}.mp3`;
+
+   await Bun.write(tempFile, audioBuffer);

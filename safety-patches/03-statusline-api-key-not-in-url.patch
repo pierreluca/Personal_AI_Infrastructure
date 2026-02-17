@@ -1,6 +1,6 @@
 --- a/Releases/v3.0/.claude/statusline-command.sh
 +++ b/Releases/v3.0/.claude/statusline-command.sh
-@@ -375,8 +375,9 @@
+@@ -385,7 +385,8 @@
      quote_age=$(($(date +%s) - $(get_mtime "$QUOTE_CACHE")))
      if [ "$quote_age" -gt 300 ] || [ ! -f "$QUOTE_CACHE" ]; then
          if [ -n "${ZENQUOTES_API_KEY:-}" ]; then

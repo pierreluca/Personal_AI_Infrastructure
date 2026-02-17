@@ -1,8 +1,10 @@
 --- a/Releases/v3.0/.claude/statusline-command.sh
 +++ b/Releases/v3.0/.claude/statusline-command.sh
-@@ -174,3 +174,3 @@
-
+@@ -173,5 +173,5 @@
+ # Results are collected via temp files and sourced later.
+ 
 -_parallel_tmp="/tmp/pai-parallel-$$"
 -mkdir -p "$_parallel_tmp"
 +# SECURITY FIX: Use mktemp for unpredictable temp dir (prevents symlink attacks)
 +_parallel_tmp=$(mktemp -d /tmp/pai-parallel-XXXXXX)
+ 
