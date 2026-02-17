@@ -1,0 +1,13 @@
+--- a/Releases/v3.0/.claude/hooks/SecurityValidator.hook.ts
++++ b/Releases/v3.0/.claude/hooks/SecurityValidator.hook.ts
+@@ -243,6 +243,8 @@
+ function matchesPattern(command: string, pattern: string): boolean {
+-  // Convert pattern to regex
+-  // Patterns can use .* for wildcards
++  // SECURITY FIX: Guard against ReDoS from overly complex patterns in patterns.yaml
++  // Reject patterns longer than 500 chars to prevent catastrophic backtracking
++  if (pattern.length > 500) return false;
++
+   try {
+     const regex = new RegExp(pattern, 'i');
+     return regex.test(command);

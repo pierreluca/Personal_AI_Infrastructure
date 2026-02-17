@@ -1,0 +1,29 @@
+--- a/Releases/v3.0/.claude/statusline-command.sh
++++ b/Releases/v3.0/.claude/statusline-command.sh
+@@ -239,9 +239,17 @@
+ {
+     # 2. Location fetch (with caching)
++    # Opt-out: set PAI_DISABLE_LOCATION=1 to skip geolocation entirely
++    if [ "${PAI_DISABLE_LOCATION:-0}" = "1" ]; then
++        echo -e "location_city='Disabled'\nlocation_state=''" > "$_parallel_tmp/location.sh"
++    else
+     cache_age=999999
+     [ -f "$LOCATION_CACHE" ] && cache_age=$(($(date +%s) - $(get_mtime "$LOCATION_CACHE")))
+
+     if [ "$cache_age" -gt "$LOCATION_CACHE_TTL" ]; then
+-        loc_data=$(curl -s --max-time 2 "http://ip-api.com/json/?fields=city,regionName,country,lat,lon" 2>/dev/null)
++        # SECURITY FIX: Use HTTPS instead of HTTP to prevent IP/location leak over cleartext
++        loc_data=$(curl -s --max-time 2 "https://ipapi.co/json/" 2>/dev/null)
+         if [ -n "$loc_data" ] && echo "$loc_data" | jq -e '.city' >/dev/null 2>&1; then
+-            echo "$loc_data" > "$LOCATION_CACHE"
++            # Only cache city and region — no lat/lon to minimize PII storage
++            echo "$loc_data" | jq '{city: .city, regionName: (.region // .region_name), country: .country_name}' > "$LOCATION_CACHE" 2>/dev/null
+         fi
+     fi
+
+@@ -251,6 +259,7 @@
+     else
+         echo -e "location_city='Unknown'\nlocation_state=''" > "$_parallel_tmp/location.sh"
+     fi
++    fi
+ } &

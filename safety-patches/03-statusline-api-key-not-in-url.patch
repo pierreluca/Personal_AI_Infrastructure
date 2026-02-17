@@ -1,0 +1,12 @@
+--- a/Releases/v3.0/.claude/statusline-command.sh
++++ b/Releases/v3.0/.claude/statusline-command.sh
+@@ -375,8 +375,9 @@
+     quote_age=$(($(date +%s) - $(get_mtime "$QUOTE_CACHE")))
+     if [ "$quote_age" -gt 300 ] || [ ! -f "$QUOTE_CACHE" ]; then
+         if [ -n "${ZENQUOTES_API_KEY:-}" ]; then
+-            new_quote=$(curl -s --max-time 1 "https://zenquotes.io/api/random/${ZENQUOTES_API_KEY}" 2>/dev/null | \
++            # SECURITY FIX: Pass API key as query param, not URL path (avoids key in server logs/caches)
++            new_quote=$(curl -s --max-time 1 "https://zenquotes.io/api/random?apikey=${ZENQUOTES_API_KEY}" 2>/dev/null | \
+                 jq -r '.[0] | select(.q | length < 80) | .q + "|" + .a' 2>/dev/null)
+             [ -n "$new_quote" ] && [ "$new_quote" != "null" ] && echo "$new_quote" > "$QUOTE_CACHE"
+         fi

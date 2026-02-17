@@ -1,0 +1,30 @@
+--- a/Releases/v3.0/.claude/hooks/SecurityValidator.hook.ts
++++ b/Releases/v3.0/.claude/hooks/SecurityValidator.hook.ts
+@@ -226,8 +226,20 @@
+   } catch (error) {
+-    // Parse error - fail open
+-    console.error(`Failed to parse ${patternsSource} patterns.yaml:`, error);
++    // SECURITY FIX: Parse error - use emergency defaults instead of failing open
++    // This prevents a corrupted/deleted patterns.yaml from disabling all security validation
++    console.error(`\x1b[31mSECURITY WARNING: Failed to parse ${patternsSource} patterns.yaml — using emergency defaults\x1b[0m`, error);
+     return {
+       version: '0.0',
+-      philosophy: { mode: 'permissive', principle: 'Parse error - fail open' },
+-      bash: { blocked: [], confirm: [], alert: [] },
++      philosophy: { mode: 'restrictive', principle: 'Parse error - emergency defaults active' },
++      bash: {
++        blocked: [
++          { pattern: 'rm\\s+-rf\\s+/', reason: 'Emergency default: filesystem destruction blocked' },
++          { pattern: 'rm\\s+-rf\\s+~', reason: 'Emergency default: home directory destruction blocked' },
++          { pattern: 'mkfs', reason: 'Emergency default: disk format blocked' },
++          { pattern: 'dd\\s+.*of=/dev/', reason: 'Emergency default: raw disk write blocked' },
++          { pattern: ':(){.*};:', reason: 'Emergency default: fork bomb blocked' },
++          { pattern: 'chmod\\s+-R\\s+777\\s+/', reason: 'Emergency default: root permission change blocked' },
++          { pattern: 'git\\s+push\\s+.*--force', reason: 'Emergency default: force push blocked' },
++        ],
++        confirm: [],
++        alert: [],
++      },
+       paths: { zeroAccess: [], readOnly: [], confirmWrite: [], noDelete: [] },
+       projects: {}
+     };

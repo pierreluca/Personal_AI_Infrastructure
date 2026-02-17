@@ -1,0 +1,23 @@
+--- a/Releases/v3.0/.claude/statusline-command.sh
++++ b/Releases/v3.0/.claude/statusline-command.sh
+@@ -330,12 +330,14 @@
+     if [ "$cache_age" -gt "$USAGE_CACHE_TTL" ]; then
+         # Extract OAuth token from macOS Keychain
+         keychain_data=$(security find-generic-password -s "Claude Code-credentials" -w 2>/dev/null)
+         token=$(echo "$keychain_data" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('claudeAiOauth',{}).get('accessToken',''))" 2>/dev/null)
++        # Clear keychain_data from shell variable immediately
++        keychain_data=""
+
+         if [ -n "$token" ]; then
+-            usage_json=$(curl -s --max-time 3 \
+-                -H "Authorization: Bearer $token" \
+-                -H "Content-Type: application/json" \
+-                -H "anthropic-beta: oauth-2025-04-20" \
+-                "https://api.anthropic.com/api/oauth/usage" 2>/dev/null)
++            # SECURITY FIX: Pass token via curl --config stdin so it doesn't appear in ps output
++            usage_json=$(printf 'header = "Authorization: Bearer %s"\nheader = "Content-Type: application/json"\nheader = "anthropic-beta: oauth-2025-04-20"\nurl = "https://api.anthropic.com/api/oauth/usage"\n' "$token" | \
++                curl -s --max-time 3 --config - 2>/dev/null)
++            # Clear token from shell variable immediately
++            token=""
+
+             if [ -n "$usage_json" ] && echo "$usage_json" | jq -e '.five_hour' >/dev/null 2>&1; then

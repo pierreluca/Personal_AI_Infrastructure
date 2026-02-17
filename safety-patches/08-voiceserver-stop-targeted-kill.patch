@@ -1,0 +1,15 @@
+--- a/Releases/v3.0/.claude/VoiceServer/stop.sh
++++ b/Releases/v3.0/.claude/VoiceServer/stop.sh
+@@ -31,5 +31,10 @@
+ # Kill any remaining processes on port 8888
+ if lsof -i :8888 > /dev/null 2>&1; then
+     echo -e "${YELLOW}> Cleaning up port 8888...${NC}"
+-    lsof -ti :8888 | xargs kill -9 2>/dev/null
++    # SECURITY FIX: Only kill VoiceServer processes, not unrelated services on port 8888
++    lsof -ti :8888 | while read pid; do
++        if ps -p "$pid" -o args= 2>/dev/null | grep -q "VoiceServer"; then
++            kill -9 "$pid" 2>/dev/null
++        fi
++    done
+     echo -e "${GREEN}OK Port 8888 cleared${NC}"
+ fi
